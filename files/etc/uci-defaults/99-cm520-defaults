@@ -12,5 +12,7 @@ if [ -d /www/luci-static/argon ]; then
 	uci commit luci
 fi
 
-mkdir -p /www/iptv /etc/sh-tel-iptv-spider
+mkdir -p /tmp/iptv /etc/sh-tel-iptv-spider
+rm -rf /www/iptv
+ln -sfn /tmp/iptv /www/iptv
 exit 0

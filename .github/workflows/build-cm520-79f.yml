@@ -9,9 +9,9 @@ on:
         options: [build, config-check]
         default: build
       source_branch:
-        description: "ImmortalWrt 上游分支"
+        description: "ImmortalWrt 上游分支或标签（默认 v25.12.2）"
         type: string
-        default: openwrt-24.10
+        default: v25.12.2
       publish_release:
         description: "build 模式下自动发布到 GitHub Releases（仅保留最新版）"
         type: boolean

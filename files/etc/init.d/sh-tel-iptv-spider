@@ -11,7 +11,8 @@ start_service() {
 	[ -x "$PROG" ] || return 1
 	[ -f "$CONF" ] || return 0
 
-	mkdir -p /www/iptv /tmp/sh-tel-iptv-spider
+	mkdir -p /tmp/iptv /tmp/sh-tel-iptv-spider
+	[ -L /www/iptv ] || { rm -rf /www/iptv && ln -sfn /tmp/iptv /www/iptv; }
 
 	procd_open_instance
 	procd_set_param command "$PROG" -c "$CONF"

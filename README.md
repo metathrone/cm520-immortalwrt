@@ -1,6 +1,8 @@
-# MobiPromo CM520-79F ImmortalWrt 24.10 云编译固件
+# MobiPromo CM520-79F ImmortalWrt 25.12.2 云编译固件
 
-基于上游 [immortalwrt/immortalwrt](https://github.com/immortalwrt/immortalwrt)（`openwrt-24.10` 分支，Linux 6.6 内核），专为 **MobiPromo CM520-79F**（高通 IPQ4019，512MB RAM，128MB NAND）定制的 **上海电信 IPTV 网关 + 远程连回家** 固件。
+基于上游 [immortalwrt/immortalwrt](https://github.com/immortalwrt/immortalwrt)（`v25.12.2` 标签），专为 **MobiPromo CM520-79F**（高通 IPQ4019，512MB RAM，128MB NAND）定制的 **上海电信 IPTV 网关 + 远程连回家** 固件。
+
+> **ROM 零磨损设计**：`sh-tel-iptv-spider` 的状态缓存（`/tmp/sh-tel-iptv-spider/`）、日志以及约 3.5 万条节目单生成的 `epg.xml` / `iptv.m3u` 全部写入 `/tmp/iptv`（512MB 内存 tmpfs），并通过 `/www/iptv -> /tmp/iptv` 软链接提供 `uhttpd` 局域网订阅，**对 128MB NAND Flash 零写入磨损**。
 
 ## 预装软件
 - **IPTV 满血套件**：
