@@ -15,6 +15,10 @@
   - `luci-app-wol`（远程唤醒）、`luci-app-upnp`
 - **界面与工具**：`luci-theme-argon` + `luci-app-argon-config`、中文语言包、`curl`、`htop`、`nano`、`tcpdump-mini`
 
+## 刷机方式（兼容 OpBoot）
+- **首次通过 OpBoot（`192.168.1.1`）刷入**：下载 Release 中的 `*-mobipromo_cm520-79f-squashfs-nand-factory.ubi` 上传刷写。
+- **ImmortalWrt 后台在线升级**：下载 `*-mobipromo_cm520-79f-squashfs-nand-sysupgrade.bin` 在 LuCI `系统 -> 备份与升级` 中刷入。
+
 ## 刷机后启用 `sh-tel-iptv-spider`（免 MySQL 静态文件版）
 1. 在 LuCI 中配置光猫 IPTV 口对应的 `VLAN 85` 接口与 `rtp2httpd`（监听如 `:5140`）。
 2. 复制配置模板并填入上海电信 IPTV 机顶盒账号/MAC/SN/专网 IP：
