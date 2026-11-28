@@ -1,0 +1,180 @@
+name: Build MobiPromo CM520-79F ImmortalWrt
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "执行模式：build（完整编译固件）或 config-check（仅快速校验配置与依赖）"
+        type: choice
+        options: [build, config-check]
+        default: build
+      source_branch:
+        description: "ImmortalWrt 上游分支"
+        type: string
+        default: openwrt-24.10
+      publish_release:
+        description: "build 模式下自动发布到 GitHub Releases（仅保留最新版）"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cm520-immortalwrt-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TZ: Asia/Shanghai
+  BUILD_DIR: /mnt/immortalwrt-cm520
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare build disk & dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc 2>/dev/null || true
+          sudo mkdir -p "$BUILD_DIR"
+          sudo chown -R "$USER:$USER" "$BUILD_DIR"
+          sudo apt-get -y update
+          sudo apt-get -y install \
+            ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
+            bzip2 ccache clang cmake cpio curl device-tree-compiler ecj fastjar flex gawk \
+            gettext git gperf haveged help2man intltool jq lib32gcc-s1 libc6-dev-i386 \
+            libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev \
+            libncurses-dev libpython3-dev libreadline-dev libssl-dev libtool lrzsz mkisofs \
+            mktitanimg ninja-build p7zip p7zip-full patch pkgconf python3 python3-pip \
+            python3-ply python3-docutils python3-pyelftools qemu-utils re2c rsync scons \
+            squashfs-tools subversion swig texinfo uglifyjs upx-ucl unzip vim wget \
+            xmlto xxd zlib1g-dev zstd
+          df -h / /mnt
+
+      - name: Clone ImmortalWrt upstream & integrate rtp2httpd + sh-tel-iptv-spider
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git clone --depth=1 --branch "${{ inputs.source_branch }}" \
+            https://github.com/immortalwrt/immortalwrt.git "$BUILD_DIR"
+          git -C "$BUILD_DIR" rev-parse HEAD > "$BUILD_DIR/source-commit.txt"
+
+          cd "$BUILD_DIR"
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+          # Integrate official stackia/rtp2httpd OpenWrt packages (rtp2httpd + luci-app-rtp2httpd)
+          mkdir -p package/custom
+          RTP_TAG=$(gh api repos/stackia/rtp2httpd/releases/latest --jq '.tag_name')
+          echo "Using stackia/rtp2httpd ${RTP_TAG}"
+          git clone --depth=1 --branch "${RTP_TAG}" https://github.com/stackia/rtp2httpd.git /tmp/rtp2httpd
+          if [ -f /tmp/rtp2httpd/openwrt-support/rtp2httpd/Makefile.versioned ]; then
+            cp -a /tmp/rtp2httpd/openwrt-support/rtp2httpd package/custom/rtp2httpd
+            mv -f package/custom/rtp2httpd/Makefile.versioned package/custom/rtp2httpd/Makefile
+          else
+            cp -a /tmp/rtp2httpd package/custom/rtp2httpd-src
+          fi
+          if [ -f /tmp/rtp2httpd/openwrt-support/luci-app-rtp2httpd/Makefile.versioned ]; then
+            cp -a /tmp/rtp2httpd/openwrt-support/luci-app-rtp2httpd package/custom/luci-app-rtp2httpd
+            mv -f package/custom/luci-app-rtp2httpd/Makefile.versioned package/custom/luci-app-rtp2httpd/Makefile
+          elif [ ! -d package/custom/rtp2httpd-src ]; then
+            cp -a /tmp/rtp2httpd/openwrt-support/luci-app-rtp2httpd package/custom/luci-app-rtp2httpd
+          fi
+          echo "${RTP_TAG}" > "$BUILD_DIR/rtp2httpd-version.txt"
+
+          # Pre-bundle static sh-tel-iptv-spider (linux-armv7 for ipq40xx) into files/
+          mkdir -p "$BUILD_DIR/files/usr/bin" "$BUILD_DIR/files/etc/sh-tel-iptv-spider"
+          cp -a "$GITHUB_WORKSPACE/files/." "$BUILD_DIR/files/"
+          chmod 755 "$BUILD_DIR/files/etc/init.d/sh-tel-iptv-spider" "$BUILD_DIR/files/etc/uci-defaults/99-cm520-defaults"
+
+          SPIDER_JSON=$(gh api repos/metathrone/sh-tel-iptv-spider/releases/latest)
+          SPIDER_TAG=$(echo "$SPIDER_JSON" | jq -r '.tag_name')
+          SPIDER_BIN_URL=$(echo "$SPIDER_JSON" | jq -r '.assets[] | select(.name == "sh-tel-iptv-spider-linux-armv7") | .browser_download_url')
+          SPIDER_CFG_URL=$(echo "$SPIDER_JSON" | jq -r '.assets[] | select(.name == "config.example.yaml") | .browser_download_url')
+          test -n "$SPIDER_BIN_URL" && test "$SPIDER_BIN_URL" != "null"
+          curl -fsSL "$SPIDER_BIN_URL" -o "$BUILD_DIR/files/usr/bin/sh-tel-iptv-spider"
+          chmod 755 "$BUILD_DIR/files/usr/bin/sh-tel-iptv-spider"
+          file "$BUILD_DIR/files/usr/bin/sh-tel-iptv-spider"
+          if [ -n "$SPIDER_CFG_URL" ] && [ "$SPIDER_CFG_URL" != "null" ]; then
+            curl -fsSL "$SPIDER_CFG_URL" -o "$BUILD_DIR/files/etc/sh-tel-iptv-spider/config.example.yaml"
+          fi
+          echo "${SPIDER_TAG}" > "$BUILD_DIR/spider-version.txt"
+
+      - name: Apply & validate CM520-79F configuration
+        run: |
+          set -euo pipefail
+          cd "$BUILD_DIR"
+          cp "$GITHUB_WORKSPACE/configs/cm520-79f.config" .config
+          make defconfig
+          ./scripts/diffconfig.sh > config.buildinfo
+
+          echo "=== Verifying required packages in .config ==="
+          for sym in \
+            CONFIG_TARGET_ipq40xx_generic_DEVICE_mobipromo_cm520-79f \
+            CONFIG_PACKAGE_rtp2httpd \
+            CONFIG_PACKAGE_luci-app-rtp2httpd \
+            CONFIG_PACKAGE_luci-proto-wireguard \
+            CONFIG_PACKAGE_ddns-go \
+            CONFIG_PACKAGE_luci-app-ddns-go \
+            CONFIG_PACKAGE_luci-theme-argon; do
+            grep -E "^${sym}=y$" .config
+          done
+          echo "All required symbols verified."
+
+      - name: Download sources
+        if: inputs.operation == 'build'
+        run: |
+          set -euo pipefail
+          cd "$BUILD_DIR"
+          make download -j8
+          find dl -size -1024c -exec ls -l {} \; -exec rm -f {} \;
+
+      - name: Compile firmware
+        if: inputs.operation == 'build'
+        run: |
+          set -euo pipefail
+          cd "$BUILD_DIR"
+          make -j"$(nproc)" || make -j1 V=s
+
+      - name: Collect firmware images
+        if: inputs.operation == 'build'
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/firmware"
+          cp -v "$BUILD_DIR"/bin/targets/ipq40xx/generic/*mobipromo_cm520-79f* "$GITHUB_WORKSPACE/firmware/"
+          cp -v "$BUILD_DIR/config.buildinfo" "$GITHUB_WORKSPACE/firmware/"
+          (cd "$GITHUB_WORKSPACE/firmware" && sha256sum * > sha256sums.txt)
+          ls -lh "$GITHUB_WORKSPACE/firmware"
+
+      - name: Upload firmware artifact
+        if: success() && inputs.operation == 'build'
+        uses: actions/upload-artifact@v4
+        with:
+          name: immortalwrt-cm520-79f-${{ github.run_number }}-${{ github.run_attempt }}
+          path: firmware/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release (keep latest only)
+        if: success() && inputs.operation == 'build' && inputs.publish_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="cm520-79f-$(date +%Y%m%d)-r${{ github.run_number }}"
+          RTP_VER=$(cat "$BUILD_DIR/rtp2httpd-version.txt" 2>/dev/null || echo "latest")
+          SPIDER_VER=$(cat "$BUILD_DIR/spider-version.txt" 2>/dev/null || echo "latest")
+          gh release create "$TAG" "$GITHUB_WORKSPACE"/firmware/* \
+            --title "MobiPromo CM520-79F ImmortalWrt ${TAG}" \
+            --notes "Source: immortalwrt/immortalwrt (${{ inputs.source_branch }}) | Theme: Argon | IPTV: rtp2httpd (${RTP_VER}) + luci-app-rtp2httpd + pre-bundled static sh-tel-iptv-spider (${SPIDER_VER}) + udpxy + igmpproxy | Remote Access: WireGuard + ddns-go + luci-app-ddns + WOL + UPnP"
+
+          # Delete all older releases and their tags so Releases keeps only the latest build
+          for old_tag in $(gh release list --limit 100 --json tagName -q ".[] | select(.tagName != \"$TAG\") | .tagName"); do
+            gh release delete "$old_tag" --yes --cleanup-tag || true
+          done

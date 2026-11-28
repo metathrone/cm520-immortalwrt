@@ -1,0 +1,16 @@
+#!/bin/sh
+# First-boot defaults for MobiPromo CM520-79F (IPTV + Remote Access gateway)
+
+uci set system.@system[0].timezone='CST-8'
+uci set system.@system[0].zonename='Asia/Shanghai'
+uci set system.@system[0].hostname='CM520-IPTV'
+uci commit system
+
+# Set Argon as default LuCI theme if installed
+if [ -d /www/luci-static/argon ]; then
+	uci set luci.main.mediaurlbase='/luci-static/argon'
+	uci commit luci
+fi
+
+mkdir -p /www/iptv /etc/sh-tel-iptv-spider
+exit 0
