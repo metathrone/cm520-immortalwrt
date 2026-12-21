@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 300
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Prepare build disk & dependencies
         env:
@@ -117,6 +117,8 @@ jobs:
             CONFIG_PACKAGE_rtp2httpd \
             CONFIG_PACKAGE_luci-app-rtp2httpd \
             CONFIG_PACKAGE_luci-proto-wireguard \
+            CONFIG_PACKAGE_tailscale \
+            CONFIG_PACKAGE_kmod-tun \
             CONFIG_PACKAGE_ddns-go \
             CONFIG_PACKAGE_luci-app-ddns-go \
             CONFIG_PACKAGE_luci-theme-argon; do
@@ -151,7 +153,7 @@ jobs:
 
       - name: Upload firmware artifact
         if: success() && inputs.operation == 'build'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: immortalwrt-cm520-79f-${{ github.run_number }}-${{ github.run_attempt }}
           path: firmware/
@@ -169,7 +171,7 @@ jobs:
           SPIDER_VER=$(cat "$BUILD_DIR/spider-version.txt" 2>/dev/null || echo "latest")
           gh release create "$TAG" "$GITHUB_WORKSPACE"/firmware/* \
             --title "MobiPromo CM520-79F ImmortalWrt ${TAG}" \
-            --notes "Source: immortalwrt/immortalwrt (${{ inputs.source_branch }}) | Theme: Argon | IPTV: rtp2httpd (${RTP_VER}) + luci-app-rtp2httpd + pre-bundled static sh-tel-iptv-spider (${SPIDER_VER}) + udpxy + igmpproxy | Remote Access: WireGuard + ddns-go + luci-app-ddns + WOL + UPnP"
+            --notes "Source: immortalwrt/immortalwrt (${{ inputs.source_branch }}) | Theme: Argon | IPTV: rtp2httpd (${RTP_VER}) + luci-app-rtp2httpd + pre-bundled static sh-tel-iptv-spider (${SPIDER_VER}) + udpxy + igmpproxy | Remote Access: Tailscale (Headscale) + WireGuard + ddns-go + luci-app-ddns + WOL + UPnP"
 
           # Delete all older releases and their tags so Releases keeps only the latest build
           for old_tag in $(gh release list --limit 100 --json tagName -q ".[] | select(.tagName != \"$TAG\") | .tagName"); do

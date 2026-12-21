@@ -15,4 +15,10 @@ fi
 mkdir -p /tmp/iptv /etc/sh-tel-iptv-spider
 rm -rf /www/iptv
 ln -sfn /tmp/iptv /www/iptv
+
+# Align Tailscale firewall mode with ImmortalWrt 25.12 fw4 (nftables)
+if uci -q get tailscale.settings >/dev/null 2>&1; then
+	uci set tailscale.settings.fw_mode='nftables'
+	uci commit tailscale
+fi
 exit 0

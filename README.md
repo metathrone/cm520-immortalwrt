@@ -9,8 +9,9 @@
   - `rtp2httpd` + `luci-app-rtp2httpd`（支持 RTP 组播转单播、FCC 快速换台、RTSP 回放转 HTTP）
   - 预置免 MySQL 静态版 [`sh-tel-iptv-spider`](https://github.com/metathrone/sh-tel-iptv-spider)（`/usr/bin/sh-tel-iptv-spider` + 配置模板 `/etc/sh-tel-iptv-spider/config.example.yaml` + `procd` 服务脚本）
   - `udpxy` + `luci-app-udpxy`、`igmpproxy`（备用）
-- **远程连回家套件**：
-  - `WireGuard`（`kmod-wireguard` + `wireguard-tools` + `luci-proto-wireguard`）
+- **远程组网与连回家套件**：
+  - `Tailscale`（`tailscale` + `kmod-tun`，默认 `fw_mode=nftables`，支持接入自建 Headscale 实现异地组网、自动 NAT 打洞与跨网访问 IPTV）
+  - `WireGuard`（`kmod-wireguard` + `wireguard-tools` + `luci-proto-wireguard`，带外应急备用）
   - `ddns-go` + `luci-app-ddns-go` 及原生 `luci-app-ddns` + `ddns-scripts-cloudflare`
   - `luci-app-wol`（远程唤醒）、`luci-app-upnp`
 - **界面与工具**：`luci-theme-argon` + `luci-app-argon-config`、中文语言包、`curl`、`htop`、`nano`、`tcpdump-mini`
@@ -36,9 +37,18 @@
      /etc/init.d/sh-tel-iptv-spider enable
      /etc/init.d/sh-tel-iptv-spider start
      ```
-4. 局域网播放器（Kodi / APTV / TiviMate）直接订阅：
+4. 局域网播放器（Kodi / APTV / TiviMate / TVBox）直接订阅：
    - M3U：`http://<CM520_IP>/iptv/iptv.m3u`
-   - EPG：`http://<CM520_IP>/iptv/epg.xml`
+   - TXT：`http://<CM520_IP>/iptv/iptv.txt`
+   - EPG：`http://<CM520_IP>/iptv/epg.xml.gz`（压缩版，另有明文 `epg.xml` 与单日版 `epg-1d.xml.gz`）
+
+## 接入自建 Headscale 异地组网（示例）
+```sh
+/etc/init.d/tailscale enable
+/etc/init.d/tailscale start
+# 接入 Headscale（按需通告本机局域网网段，如 192.168.1.0/24；仅作单节点互访可去掉 --advertise-routes）
+tailscale up --login-server=https://headscale.rushia.eu.org --accept-routes=false
+```
 
 ## 云编译策略
 - **仅手动触发**（`workflow_dispatch`，无定时编译），支持 `config-check`（快速依赖校验）和 `build`（完整固件编译）。
