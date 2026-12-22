@@ -10,7 +10,7 @@
   - 预置免 MySQL 静态版 [`sh-tel-iptv-spider`](https://github.com/metathrone/sh-tel-iptv-spider)（`/usr/bin/sh-tel-iptv-spider` + 配置模板 `/etc/sh-tel-iptv-spider/config.example.yaml` + `procd` 服务脚本）
   - `udpxy` + `luci-app-udpxy`、`igmpproxy`（备用）
 - **远程组网与连回家套件**：
-  - `Tailscale`（`tailscale` + `kmod-tun`，默认 `fw_mode=nftables`，支持接入自建 Headscale 实现异地组网、自动 NAT 打洞与跨网访问 IPTV）
+  - `Tailscale`（`tailscale` + `luci-app-tailscale-community` + `kmod-tun`，默认 `fw_mode=nftables`，支持通过 LuCI 界面或命令行接入自建 Headscale 实现异地组网、自动 NAT 打洞与跨网访问 IPTV）
   - `WireGuard`（`kmod-wireguard` + `wireguard-tools` + `luci-proto-wireguard`，带外应急备用）
   - `ddns-go` + `luci-app-ddns-go` 及原生 `luci-app-ddns` + `ddns-scripts-cloudflare`
   - `luci-app-wol`（远程唤醒）、`luci-app-upnp`
